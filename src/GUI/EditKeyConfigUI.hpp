@@ -42,6 +42,8 @@ class EditKeyConfigUI : public PopupBase
         void updateMode(CCMenuItemToggler* except);
 
         virtual void keyDown(cocos2d::enumKeyCodes key, double timestamp);
+        // shared by the dispatcher path (keyDown) and the Geode KeyboardInputEvent path (see Hooks.cpp)
+        void captureKey(Keycode key, bool ctrl, bool alt, bool shift, bool cmd);
         virtual void update(float dt);
         virtual bool setup();
 };

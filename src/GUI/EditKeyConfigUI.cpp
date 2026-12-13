@@ -217,21 +217,34 @@ void EditKeyConfigUI::setStartConfig(KeyConfigStruct config)
 
 void EditKeyConfigUI::keyDown(cocos2d::enumKeyCodes key, double timestamp)
 {
+    auto dispatcher = CCKeyboardDispatcher::get();
+
+    captureKey(
+        key,
+        dispatcher->getControlKeyPressed(),
+        dispatcher->getAltKeyPressed(),
+        dispatcher->getShiftKeyPressed(),
+        dispatcher->getCommandKeyPressed()
+    );
+}
+
+void EditKeyConfigUI::captureKey(Keycode key, bool ctrl, bool alt, bool shift, bool cmd)
+{
     if (key == enumKeyCodes::KEY_Shift || key == enumKeyCodes::KEY_LeftShift || key == enumKeyCodes::KEY_RightShift || key == enumKeyCodes::KEY_None || key == enumKeyCodes::KEY_Unknown || key == enumKeyCodes::KEY_LeftWindowsKey)
         return;
 
     currentConfig.modifiers.clear();
 
-    if (CCKeyboardDispatcher::get()->getControlKeyPressed())
+    if (ctrl)
         currentConfig.modifiers.push_back(KeyModifier::Control);
 
-    if (CCKeyboardDispatcher::get()->getAltKeyPressed())
+    if (alt)
         currentConfig.modifiers.push_back(KeyModifier::Alt);
 
-    if (CCKeyboardDispatcher::get()->getShiftKeyPressed())
+    if (shift)
         currentConfig.modifiers.push_back(KeyModifier::Shift);
 
-    if (CCKeyboardDispatcher::get()->getCommandKeyPressed())
+    if (cmd)
         currentConfig.modifiers.push_back(KeyModifier::Command);
 
     currentConfig.code = key;
