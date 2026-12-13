@@ -3,6 +3,7 @@
 #include "Casts.hpp"
 #include <AndroidUI.hpp>
 #include <Modules/SearchBox.hpp>
+#include <EditKeyConfigUI.hpp>
 
 using namespace geode::prelude;
 
@@ -19,6 +20,25 @@ $execute
             {
                 ui->switchTabTemp("Search");
             }
+        }
+
+        // While the key-assign popup is open, also accept key presses that arrive as Geode
+        // keyboard events. Some input sources (e.g. external/mobile keybind mods) only send
+        // these and never reach the popup's keyDown, so the key would never get assigned.
+        if (auto keyUI = EditKeyConfigUI::get())
+        {
+            if (event.action == KeyboardInputData::Action::Press)
+            {
+                keyUI->captureKey(
+                    static_cast<Keycode>(event.key),
+                    event.modifiers & KeyboardModifier::Control,
+                    event.modifiers & KeyboardModifier::Alt,
+                    event.modifiers & KeyboardModifier::Shift,
+                    event.modifiers & KeyboardModifier::Super
+                );
+            }
+
+            return ListenerResult::Propagate;
         }
 
         if (CCIMEDispatcher::sharedDispatcher()->hasDelegate())
