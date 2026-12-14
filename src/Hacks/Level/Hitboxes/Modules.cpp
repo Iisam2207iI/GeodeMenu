@@ -34,10 +34,26 @@ SUBMIT_OPTION(ShowHitboxesOnDeath, ShowHitboxesOnDeathDeathObjOnly);
 SUBMIT_OPTION(ShowHitboxesOnDeath, ShowHitboxesOnDeathTrail);
 SUBMIT_OPTION(ShowHitboxesOnDeath, ShowHitboxesOnDeathNoclip);
 
-void ShowHitboxes::onToggle()
+// The hitbox node normally only redraws from GJBaseGameLayer::update, which does not
+// run while the game is paused. Redraw right away so toggling in the pause menu
+// shows (or hides) the hitboxes immediately.
+static void redrawHitboxesNow()
 {
     if (auto gjbgl = GJBaseGameLayer::get())
     {
-        // base_cast<HitboxBaseGameLayer*>(gjbgl)->onTick(false);
+        if (auto node = base_cast<HitboxBaseGameLayer*>(gjbgl)->m_fields->node)
+        {
+            static_cast<qolmod::BaseDrawNode*>(node)->redraw();
+        }
     }
+}
+
+void ShowHitboxes::onToggle()
+{
+    redrawHitboxesNow();
+}
+
+void HitboxTrail::onToggle()
+{
+    redrawHitboxesNow();
 }

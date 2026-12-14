@@ -79,6 +79,8 @@ class HitboxTrail : public Module
             setDescription("Shows the trail of the player");
             setPriority(5);
         }
+
+        virtual void onToggle();
 };
 
 class HitboxTrailMaxPositions : public InputModule
