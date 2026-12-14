@@ -271,6 +271,12 @@ void EditKeyConfigUI::captureKey(Keycode key, bool ctrl, bool alt, bool shift, b
     if (key == enumKeyCodes::KEY_Shift || key == enumKeyCodes::KEY_LeftShift || key == enumKeyCodes::KEY_RightShift || key == enumKeyCodes::KEY_None || key == enumKeyCodes::KEY_Unknown || key == enumKeyCodes::KEY_LeftWindowsKey)
         return;
 
+#if defined(GEODE_IS_IOS) || defined(GEODE_IS_ANDROID)
+    // the return key only closes the phone keyboard, it must not replace the bind
+    if (key == enumKeyCodes::KEY_Enter)
+        return;
+#endif
+
     currentConfig.modifiers.clear();
 
     if (ctrl)
