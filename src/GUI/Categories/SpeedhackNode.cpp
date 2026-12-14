@@ -88,10 +88,13 @@ bool SpeedhackNode::init()
     enabledNode->setPosition(slider->getPosition() + ccp(-8, -35));
 
     auto musicNode = SpeedhackMusic::get()->getNode();
-    musicNode->setPosition(slider->getPosition() + ccp(-8, -35 - 30));
+    musicNode->setPosition(slider->getPosition() + ccp(-8, -35 - 24));
 
     auto gameplayNode = SpeedhackGameplay::get()->getNode();
-    gameplayNode->setPosition(slider->getPosition() + ccp(-8, -35 - 30 - 30));
+    gameplayNode->setPosition(slider->getPosition() + ccp(-8, -35 - 24 - 24));
+
+    auto menuOnlyNode = SpeedhackMenuOnly::get()->getNode();
+    menuOnlyNode->setPosition(slider->getPosition() + ccp(-8, -35 - 24 - 24 - 24));
 
     updatePresets();
 
@@ -100,6 +103,7 @@ bool SpeedhackNode::init()
     menu->addChild(enabledNode);
     menu->addChild(musicNode);
     menu->addChild(gameplayNode);
+    menu->addChild(menuOnlyNode);
     menu->addChild(trashBtn);
     menu->addChild(slider);
     this->addChild(menu);
