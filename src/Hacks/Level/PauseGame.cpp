@@ -1,6 +1,8 @@
 #include <Geode/Geode.hpp>
 #include "../../Client/ButtonModule.hpp"
 
+using namespace geode::prelude;
+
 class PauseGame : public ButtonModule
 {
     public:
