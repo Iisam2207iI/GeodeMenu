@@ -14,14 +14,6 @@ $execute
     KeyboardInputEvent()
     .listen(+[](const geode::KeyboardInputData& event)
     {
-        if (auto ui = AndroidUI::get())
-        {
-            if (SearchOnKeyPress::get()->getRealEnabled() && event.action == KeyboardInputData::Action::Press)
-            {
-                ui->switchTabTemp("Search");
-            }
-        }
-
         // While the key-assign popup is open, also accept key presses that arrive as Geode
         // keyboard events. Some input sources (e.g. external/mobile keybind mods) only send
         // these and never reach the popup's keyDown, so the key would never get assigned.
@@ -39,6 +31,14 @@ $execute
             }
 
             return ListenerResult::Propagate;
+        }
+
+        if (auto ui = AndroidUI::get())
+        {
+            if (SearchOnKeyPress::get()->getRealEnabled() && event.action == KeyboardInputData::Action::Press)
+            {
+                ui->switchTabTemp("Search");
+            }
         }
 
         if (CCIMEDispatcher::sharedDispatcher()->hasDelegate())
