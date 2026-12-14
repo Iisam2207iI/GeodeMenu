@@ -1,6 +1,7 @@
 #include "Speedhack.hpp"
 #include <Geode/Geode.hpp>
 #include <LocalisationManager.hpp>
+#include <cmath>
 
 using namespace geode::prelude;
 
@@ -114,7 +115,8 @@ void Speedhack::loadPresets()
         {
             for (size_t i = 0; i < presets.size(); i++)
             {
-                if (presets[i].value == config["value"].asDouble().unwrap())
+                // tolerance: the value may not survive the JSON round trip bit for bit
+                if (std::abs(presets[i].value - config["value"].asDouble().unwrapOr(-1.0)) < 0.00001)
                     presets[i].keyConfig.load(config["config"]);
             }
         }
@@ -140,6 +142,9 @@ void Speedhack::savePresets()
 
     Mod::get()->setSavedValue<std::vector<float>>("speedhack-presets", vec);
     Mod::get()->setSavedValue<matjson::Value>("speedhack-presets-keyconfigs", configsValue);
+
+    // write to disk now, mobile games are often killed without saving
+    (void)Mod::get()->saveData();
 }
 
 void Speedhack::setPresets(std::vector<SpeedhackPreset> presets)
