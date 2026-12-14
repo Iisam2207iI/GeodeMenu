@@ -83,9 +83,9 @@ void qolmod::Button::update(float dt)
                 CCMenuItemSprite::activate();
 
                 auto sequence = CCSequence::create(
-                    CCEaseBackOut::create(CCScaleTo::create(0.07f, 1.2f)),
+                    CCEaseBackOut::create(CCScaleTo::create(0.07f, m_restScale * 1.2f)),
                     CCDelayTime::create(0.02f),
-                    CCScaleTo::create(0.1f, 1.0f),
+                    CCScaleTo::create(0.1f, m_restScale),
                     nullptr
                 );
 
@@ -105,12 +105,19 @@ bool qolmod::Button::isRepeatEnabled()
     return repeatEnabled;
 }
 
+void qolmod::Button::setScale(float scale)
+{
+    // CCScaleTo animates through setScaleX/Y, so this is not overwritten mid-animation
+    m_restScale = scale;
+    CCMenuItemSprite::setScale(scale);
+}
+
 void qolmod::Button::selected()
 {
     this->stopAllActions();
     this->runAction(
         RealtimeAction::create(
-            CCEaseBounceOut::create(CCScaleTo::create(0.3f, m_scaleMultiplier))
+            CCEaseBounceOut::create(CCScaleTo::create(0.3f, m_restScale * m_scaleMultiplier))
         )
     );
 
@@ -125,7 +132,7 @@ void qolmod::Button::unselected()
     this->stopAllActions();
     this->runAction(
         RealtimeAction::create(
-            CCEaseBounceOut::create(CCScaleTo::create(0.4f, 1))
+            CCEaseBounceOut::create(CCScaleTo::create(0.4f, m_restScale))
         )
     );
 
@@ -138,7 +145,7 @@ void qolmod::Button::unselected()
 void qolmod::Button::activate()
 {
     this->stopAllActions();
-    this->setScale(1);
+    this->setScale(m_restScale);
 
     if (activateCallback)
         activateCallback();
