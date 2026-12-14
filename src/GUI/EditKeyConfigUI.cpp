@@ -73,6 +73,30 @@ bool EditKeyConfigUI::setup()
     createModeButton(KeybindType::Hold, 1, modeMenu);
     createModeButton(KeybindType::HoldInverted, 0, modeMenu);
 
+    // delay: lets several actions bound to the same key run one after another
+    delayLbl = CCLabelBMFont::create("Delay: 0.00s", "bigFont.fnt");
+    delayLbl->setScale(0.4f);
+
+    auto delayMenu = CCMenu::create();
+    delayMenu->setContentSize(ccp(110, 24));
+
+    const std::pair<const char*, int> delaySteps[] = { { "-1", -100 }, { "-.1", -10 }, { "+.1", 10 }, { "+1", 100 } };
+
+    for (auto& step : delaySteps)
+    {
+        auto spr = ButtonSprite::create(step.first);
+        spr->setScale(0.5f);
+
+        auto stepBtn = CCMenuItemSpriteExtra::create(spr, nullptr, this, menu_selector(EditKeyConfigUI::onDelayStep));
+        stepBtn->setTag(step.second);
+        delayMenu->addChild(stepBtn);
+    }
+
+    delayMenu->setLayout(RowLayout::create()->setGap(3)->setAutoScale(false));
+
+    m_mainLayer->addChildAtPosition(delayLbl, Anchor::BottomRight, ccp(-62, 70));
+    m_mainLayer->addChildAtPosition(delayMenu, Anchor::BottomRight, ccp(-62, 48));
+
     m_mainLayer->addChildAtPosition(title, Anchor::Top, ccp(0, -18));
     m_mainLayer->addChildAtPosition(menu, Anchor::Bottom, ccp(0, 24.5f));
     m_mainLayer->addChildAtPosition(topRightMenu, Anchor::TopRight, ccp(-38, -12));
@@ -81,8 +105,22 @@ bool EditKeyConfigUI::setup()
     return true;
 }
 
+void EditKeyConfigUI::onDelayStep(CCObject* sender)
+{
+    // tag = change in hundredths of a second
+    float value = currentConfig.delay + sender->getTag() / 100.f;
+
+    currentConfig.delay = std::clamp<float>(std::round(value * 100.f) / 100.f, 0.f, 30.f);
+}
+
 void EditKeyConfigUI::update(float dt)
 {
+    if (delayLbl && shownDelay != currentConfig.delay)
+    {
+        shownDelay = currentConfig.delay;
+        delayLbl->setString(fmt::format("Delay: {:.2f}s", currentConfig.delay).c_str());
+    }
+
     if (currentConfig.code != Keycode::KEY_Unknown)
     {
         infoLbl->setOpacity(255);

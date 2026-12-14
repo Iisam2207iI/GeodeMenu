@@ -19,6 +19,8 @@ class EditKeyConfigUI : public PopupBase
         KeyConfigStruct startConfig;
         KeyConfigStruct currentConfig;
         AdvLabelBMFont* infoLbl = nullptr;
+        CCLabelBMFont* delayLbl = nullptr;
+        float shownDelay = -1.f;
         std::function<void(KeyConfigStruct)> onFinish = nullptr;
         std::unordered_map<KeybindType, std::pair<CCMenuItemToggler*, AdvLabelBMFont*>> modeBtns = {};
         static inline EditKeyConfigUI* instance = nullptr;
@@ -37,6 +39,7 @@ class EditKeyConfigUI : public PopupBase
         void onSetKeyMode(CCObject* sender);
         void onModeInfo(CCObject* sender);
         void onClose(CCObject* sender);
+        void onDelayStep(CCObject* sender);
 
         void createModeButton(KeybindType type, int y, CCMenu* menu);
         void updateMode(CCMenuItemToggler* except);
