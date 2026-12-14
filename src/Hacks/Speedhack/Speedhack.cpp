@@ -1,6 +1,7 @@
 #include "Speedhack.hpp"
 #include <Geode/Geode.hpp>
 #include <LocalisationManager.hpp>
+#include "../../Client/ModuleNode.hpp"
 #include <cmath>
 
 using namespace geode::prelude;
@@ -54,6 +55,85 @@ void Speedhack::setGameplayEnabled(bool enabled)
     SpeedhackGameplay::get()->setUserEnabled(enabled);
 }
 
+bool Speedhack::getMenuOnlyEnabled()
+{
+    return SpeedhackMenuOnly::get()->getRealEnabled();
+}
+
+void Speedhack::setMenuOnlyEnabled(bool enabled)
+{
+    SpeedhackMenuOnly::get()->setUserEnabled(enabled);
+}
+
+// true while Menu Only is switched off because a level is open.
+// Saved, so it is restored even if the game is closed inside a level
+static constexpr auto SUSPENDED_KEY = "speedhack-menu-only-suspended";
+static constexpr auto PREVIOUS_KEY = "speedhack-menu-only-previous-enabled";
+
+void Speedhack::updateMenuOnly()
+{
+    static bool wasInLevel = false;
+
+    bool inLevel = GJBaseGameLayer::get() != nullptr;
+    bool entered = inLevel && !wasInLevel;
+    wasInLevel = inLevel;
+
+    bool suspended = Mod::get()->getSavedValue<bool>(SUSPENDED_KEY, false);
+
+    if (entered && !suspended && getMenuOnlyEnabled())
+    {
+        Mod::get()->setSavedValue<bool>(SUSPENDED_KEY, true);
+        Mod::get()->setSavedValue<bool>(PREVIOUS_KEY, SpeedhackEnabled::get()->getUserEnabled());
+
+        setMenuOnlyEnabled(false);
+        setEnabled(false);
+    }
+    else if (!inLevel && suspended)
+    {
+        Mod::get()->setSavedValue<bool>(SUSPENDED_KEY, false);
+
+        setMenuOnlyEnabled(true);
+        setEnabled(Mod::get()->getSavedValue<bool>(PREVIOUS_KEY, false));
+    }
+    else
+    {
+        return;
+    }
+
+    SafeMode::get()->onSpeedhackChanged();
+    ModuleNode::updateAllNodes(nullptr);
+}
+
+void SpeedhackGameplay::onToggle()
+{
+    if (getUserEnabled())
+    {
+        // the two options contradict each other
+        Mod::get()->setSavedValue<bool>(SUSPENDED_KEY, false);
+        Speedhack::get()->setMenuOnlyEnabled(false);
+    }
+
+    SafeMode::get()->onSpeedhackChanged();
+}
+
+void SpeedhackMenuOnly::onToggle()
+{
+    bool suspended = Mod::get()->getSavedValue<bool>(SUSPENDED_KEY, false);
+
+    // the user took over, so there is nothing left to restore later
+    Mod::get()->setSavedValue<bool>(SUSPENDED_KEY, false);
+
+    if (getUserEnabled())
+    {
+        Speedhack::get()->setGameplayEnabled(false);
+
+        if (suspended)
+            Speedhack::get()->setEnabled(Mod::get()->getSavedValue<bool>(PREVIOUS_KEY, false));
+    }
+
+    SafeMode::get()->onSpeedhackChanged();
+}
+
 std::string Speedhack::getText()
 {
     return str;
@@ -76,6 +156,9 @@ float Speedhack::getRealValue()
         return 1.0f;
 
     if (CCScene::get() && CCScene::get()->getChildByType<LoadingLayer>(0))
+        return 1.0f;
+
+    if (getMenuOnlyEnabled() && GJBaseGameLayer::get())
         return 1.0f;
 
     return std::min<float>(std::max<float>(value, 0.01f), 999999);

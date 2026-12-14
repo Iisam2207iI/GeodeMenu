@@ -56,10 +56,20 @@ class SpeedhackGameplay : public Module
             setDescription("Only enables the speedhack in gameplay and editor");
         }
 
-        virtual void onToggle()
+        virtual void onToggle();
+};
+
+class SpeedhackMenuOnly : public Module
+{
+    public:
+        MODULE_SETUP(SpeedhackMenuOnly)
         {
-            SafeMode::get()->onSpeedhackChanged();
+            setName("Menu Only");
+            setID("speedhack/menu-only");
+            setDescription("Only enables the speedhack in menus. It turns off when you enter a level or the editor, and back on when you leave");
         }
+
+        virtual void onToggle();
 };
 
 class Speedhack
@@ -85,6 +95,11 @@ class Speedhack
 
         bool getGameplayEnabled();
         void setGameplayEnabled(bool enabled);
+
+        bool getMenuOnlyEnabled();
+        void setMenuOnlyEnabled(bool enabled);
+        // called every frame, switches Menu Only off in levels and back on in menus
+        void updateMenuOnly();
 
         void loadPresets();
         void savePresets();

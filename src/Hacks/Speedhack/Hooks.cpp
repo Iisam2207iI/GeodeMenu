@@ -16,6 +16,7 @@ void SpeedhackScheduler::update(float dt)
     Speedhack::get()->realDeltatime = dt;
     ColourUtils::get()->update(dt);
     LabelManager::get()->update(dt);
+    Speedhack::get()->updateMenuOnly();
 
     float value = Speedhack::get()->getRealValue();
 
