@@ -202,3 +202,17 @@ class HitboxTrailOpacity : public FloatSliderModule
             setPriority(10);
         }
 };
+
+class HitboxPlayerOpacity : public FloatSliderModule
+{
+    public:
+        MODULE_SETUP(HitboxPlayerOpacity)
+        {
+            setName("Player Opacity:");
+            setID("show-hitboxes/player-opacity");
+            setDescription("Opacity of your own player's hitbox (outline and fill)");
+            setDefaultValue(1.0f);
+            setRange(0, 1.0f);
+            setPriority(12);
+        }
+};

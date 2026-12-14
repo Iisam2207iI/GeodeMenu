@@ -410,7 +410,14 @@ void HitboxNode::drawPlayerHitbox(PlayerObject* plr)
     auto rot = ccc4FFromccc3B(colourForType(HitboxColourType::PlayerRot));
     auto mini = ccc4FFromccc3B(colourForType(HitboxColourType::Solid));
 
+    // the player's own hitbox has its own opacity (outline and fill)
+    float playerOpacity = HitboxPlayerOpacity::get()->getValue();
+    reg.a *= playerOpacity;
+    rot.a *= playerOpacity;
+    mini.a *= playerOpacity;
+
     float v = shouldFillHitboxes() ? HitboxFillOpacity::get()->getValue() : 0;
+    v *= playerOpacity;
 
     CCPoint vertices[4];
 
