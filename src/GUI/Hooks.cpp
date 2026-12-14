@@ -1,77 +1,66 @@
 #include "Hooks.hpp"
-#include <InputNode.hpp>
-#include "Casts.hpp"
-#include <AndroidUI.hpp>
-#include <Modules/SearchBox.hpp>
-#include <EditKeyConfigUI.hpp>
+#include "AndroidUI.hpp"
+#include "AndroidBall.hpp"
 
-using namespace geode::prelude;
-
-#include <Geode/utils/Keyboard.hpp>
-
-$execute
+bool BallMenuLayer::init()
 {
-    KeyboardInputEvent()
-    .listen(+[](const geode::KeyboardInputData& event)
+    return MenuLayer::init();
+    if (!MenuLayer::init())
+        return false;
+
+    if (AndroidBall::get()->areImportantTexturesMissing())
     {
-        // While the key-assign popup is open, also accept key presses that arrive as Geode
-        // keyboard events. Some input sources (e.g. external/mobile keybind mods) only send
-        // these and never reach the popup's keyDown, so the key would never get assigned.
-        if (auto keyUI = EditKeyConfigUI::get())
+        Loader::get()->queueInMainThread([this]
         {
-            if (event.action == KeyboardInputData::Action::Press)
-            {
-                keyUI->captureKey(
-                    static_cast<Keycode>(event.key),
-                    event.modifiers & KeyboardModifier::Control,
-                    event.modifiers & KeyboardModifier::Alt,
-                    event.modifiers & KeyboardModifier::Shift,
-                    event.modifiers & KeyboardModifier::Super
-                );
-            }
+            FLAlertLayer::create("QOLMod", "Geode <cr>failed</c> to extract assets <cl>required</c> for <co>QOLMod</c> to function.\nIt is <cc>recommended</c> that you <cl>reinstall</c> <co>QOLMod</c> to avoid <cr>crashes</c>", "OK")->show();
+        });
+    }
 
-            return ListenerResult::Propagate;
-        }
+    return true;
+}
 
-        if (auto ui = AndroidUI::get())
-        {
-            if (SearchOnKeyPress::get()->getRealEnabled() && event.action == KeyboardInputData::Action::Press)
-            {
-                ui->switchTabTemp("Search");
-            }
-        }
+void BallGameManager::reloadAllStep5()
+{
+    GameManager::reloadAllStep5();
 
-        if (CCIMEDispatcher::sharedDispatcher()->hasDelegate())
-            return ListenerResult::Propagate;
+    AndroidBall::get()->reloadTextures();
+}
 
-        KeyState struc;
-        struc.shiftHeld = event.modifiers & KeyboardModifier::Shift;
-        struc.ctrlHeld = event.modifiers & KeyboardModifier::Control;
-        struc.cmdHeld = event.modifiers & KeyboardModifier::Super;
-        struc.altHeld = event.modifiers & KeyboardModifier::Alt;
-        struc.code = event.key;
-        struc.isDown = event.action == KeyboardInputData::Action::Press;
-        struc.isRepeat = event.action == KeyboardInputData::Action::Repeat;
-
-        if (KeybindManager::get()->processMSG(struc))
-            return ListenerResult::Stop;
-
-        return ListenerResult::Propagate;
-    }).leak();
-
-    listenForKeybindSettingPresses("open-menu-keybind", [](Keybind const& keybind, bool down, bool repeat, double timestamp)
+void BallTouchDispatcher::touches(CCSet *pTouches, CCEvent *pEvent, unsigned int uIndex)
+{
+    if (pTouches && AndroidBall::get()->shouldFunction() && !AndroidUI::get())
     {
-        if (down && !repeat)
+        if (auto t = static_cast<CCTouch*>(pTouches->anyObject()))
         {
-            if (AndroidUI::get())
+            switch (uIndex)
             {
-                // close one menu so that option displays are gone before the main popup
-                CCKeyboardDispatcher::get()->dispatchKeyboardMSG(enumKeyCodes::KEY_Escape, true, false, 0);
-            }            
-            else
-            {
-                AndroidUI::addToScene();
+                case ccTouchType::CCTOUCHBEGAN:
+                    if (AndroidBall::get()->ccTouchBegan(t))
+                        return;
+                    
+                    break;
+
+                case ccTouchType::CCTOUCHMOVED:
+                    if (AndroidBall::get()->ccTouchMoved(t))
+                        return;
+                    
+                    break;
+
+                case ccTouchType::CCTOUCHENDED:
+                    if (AndroidBall::get()->ccTouchEnded(t))
+                        return;
+                    
+                    break;
             }
         }
-    });
+    }
+
+    CCTouchDispatcher::touches(pTouches, pEvent, uIndex);
+}
+
+void BallTouchDispatcher::onModify(auto& self)
+{
+    #ifdef GEODE_IS_MOBILE
+    (void)self.setHookPriorityPre("cocos2d::CCTouchDispatcher::touches", -8008135);
+    #endif
 }
