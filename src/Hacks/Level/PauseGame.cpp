@@ -10,7 +10,7 @@ class PauseGame : public ButtonModule
         {
             setID("pause-game");
             setName("Pause");
-            setDescription("Pauses the game. Assign a keybind to pause without touching the screen.");
+            setDescription("Pauses the game, press again to resume. Assign a keybind to use it without touching the screen.");
             setCategory("Level");
 
             setPriority(1);
@@ -23,9 +23,12 @@ class PauseGame : public ButtonModule
             if (!pl)
                 return;
 
-            // already paused
-            if (CCScene::get()->getChildByType<PauseLayer>(0))
+            // already paused: press again to resume
+            if (auto pauseLayer = CCScene::get()->getChildByType<PauseLayer>(0))
+            {
+                pauseLayer->onResume(nullptr);
                 return;
+            }
 
             // don't pause during the level complete animation
             if (pl->m_levelEndAnimationStarted)
