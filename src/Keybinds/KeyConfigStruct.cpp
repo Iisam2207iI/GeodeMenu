@@ -98,6 +98,7 @@ matjson::Value KeyConfigStruct::save()
     obj["modifiers"] = modsArr;
     obj["code"] = (int)code;
     obj["type"] = (int)type;
+    obj["delay"] = (double)delay;
 
     return obj;
 }
@@ -106,6 +107,7 @@ void KeyConfigStruct::load(matjson::Value value)
 {
     code = (Keycode)value["code"].asInt().unwrapOr(-1);
     type = (KeybindType)value["type"].asInt().unwrapOr(0);
+    delay = (float)value["delay"].asDouble().unwrapOr(0.0);
 
     if (value.contains("modifiers") && value["modifiers"].isArray())
     {

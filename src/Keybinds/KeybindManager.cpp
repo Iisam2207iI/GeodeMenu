@@ -8,6 +8,8 @@
 #include <NotificationManager.hpp>
 #include <LocalisationManager.hpp>
 #include <EditKeyConfigUI.hpp>
+#include <thread>
+#include <chrono>
 
 KeybindManager* KeybindManager::get()
 {
@@ -44,9 +46,30 @@ bool KeybindManager::processMSG(KeyState state)
 
     for (auto mod : Module::getAll())
     {
-        if (mod->getKeybind().isActivated(state))
+        auto keybind = mod->getKeybind();
+
+        if (keybind.isActivated(state))
         {
-            mod->onKeybindActivated(state);
+            if (keybind.delay > 0.f)
+            {
+                // wait, then run on the main thread. Press and release are delayed by the
+                // same amount so hold keybinds keep working.
+                auto ms = std::chrono::milliseconds((int)(keybind.delay * 1000.f));
+
+                std::thread([mod, state, ms]()
+                {
+                    std::this_thread::sleep_for(ms);
+
+                    geode::Loader::get()->queueInMainThread([mod, state]()
+                    {
+                        mod->onKeybindActivated(state);
+                    });
+                }).detach();
+            }
+            else
+            {
+                mod->onKeybindActivated(state);
+            }
         }
     }
 

@@ -26,6 +26,7 @@ struct KeyConfigStruct
     std::vector<KeyModifier> modifiers = {};
     Keycode code = Keycode::KEY_Unknown;
     KeybindType type = KeybindType::Toggle;
+    float delay = 0.f; // seconds to wait before the action runs (lets several actions on one key run in order)
 
     std::string configToString();
 
