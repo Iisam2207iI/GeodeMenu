@@ -129,7 +129,13 @@ ModuleNode* Module::getNode()
 
 std::string Module::getName()
 {
-    return LocalisationManager::get()->getLocalisedString(fmt::format("names/{}", getID()));
+    auto str = LocalisationManager::get()->getLocalisedString(fmt::format("names/{}", getID()));
+
+    // no translation for this module: use the name it was given in code
+    if (!name.empty() && str.starts_with("<ttf>names/"))
+        return name;
+
+    return str;
 }
 
 std::string Module::getID()
@@ -144,7 +150,13 @@ std::string Module::getCategory()
 
 std::string Module::getDescription()
 {
-    return LocalisationManager::get()->getLocalisedString(fmt::format("descriptions/{}", getID()));
+    auto str = LocalisationManager::get()->getLocalisedString(fmt::format("descriptions/{}", getID()));
+
+    // no translation for this module: use the description it was given in code
+    if (!description.empty() && str.starts_with("<ttf>descriptions/"))
+        return description;
+
+    return str;
 }
 
 void Module::setDescription(std::string str)
