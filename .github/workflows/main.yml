@@ -23,6 +23,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
 
       - uses: geode-sdk/build-geode-mod-docker@v1
         with:
