@@ -203,14 +203,14 @@ class HitboxTrailOpacity : public FloatSliderModule
         }
 };
 
-class HitboxPlayerOpacity : public FloatSliderModule
+class HitboxGlobalOpacity : public FloatSliderModule
 {
     public:
-        MODULE_SETUP(HitboxPlayerOpacity)
+        MODULE_SETUP(HitboxGlobalOpacity)
         {
-            setName("Player Opacity:");
-            setID("show-hitboxes/player-opacity");
-            setDescription("Opacity of your own player's hitbox (outline and fill)");
+            setName("Global Opacity:");
+            setID("show-hitboxes/global-opacity");
+            setDescription("Opacity of every hitbox at once: objects, your player and the trail");
             setDefaultValue(1.0f);
             setRange(0, 1.0f);
             setPriority(12);

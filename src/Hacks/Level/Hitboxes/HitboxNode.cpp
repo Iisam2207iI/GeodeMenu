@@ -169,9 +169,11 @@ cocos2d::CCRect HitboxNode::getObjectRect(GameObject* obj)
 void HitboxNode::drawObjectHitbox(GameObject* obj)
 {
     auto col = colourForType(getObjectColour(obj));
-    auto col2 = ccc4f(col.r / 255.0f, col.g / 255.0f, col.b / 255.0f, 1);
+    float globalOpacity = HitboxGlobalOpacity::get()->getValue();
+    auto col2 = ccc4f(col.r / 255.0f, col.g / 255.0f, col.b / 255.0f, globalOpacity);
 
     float v = shouldFillHitboxes() ? HitboxFillOpacity::get()->getValue() : 0;
+    v *= globalOpacity;
 
     if (obj->m_objectRadius != 0)
     {
@@ -228,7 +230,10 @@ void HitboxNode::drawObjectHitbox(GameObject* obj)
 
         if (obj->m_slopeIsHazard)
         {
-            drawLine(hypotenuse[0], hypotenuse[1], ccc4FFromccc3B(colourForType(HitboxColourType::Hazard)), getHitboxThickness(), hypotenuse[2]);
+            auto hazardCol = ccc4FFromccc3B(colourForType(HitboxColourType::Hazard));
+            hazardCol.a *= globalOpacity;
+
+            drawLine(hypotenuse[0], hypotenuse[1], hazardCol, getHitboxThickness(), hypotenuse[2]);
         }
         return;
     }
@@ -294,7 +299,7 @@ void HitboxNode::drawPlayerTrails()
     auto size = trailStates.size();
 
     float v = shouldFillHitboxes() ? HitboxFillOpacity::get()->getValue() : 0;
-    v *= HitboxTrailOpacity::get()->getValue();
+    v *= HitboxTrailOpacity::get()->getValue() * HitboxGlobalOpacity::get()->getValue();
 
     float decrement = (1.0f / (float)max) * 0.75f;
 
@@ -345,7 +350,7 @@ void HitboxNode::drawPlayerTrails()
             }
         }
 
-        col.a = HitboxTrailOpacity::get()->getValue();
+        col.a = HitboxTrailOpacity::get()->getValue() * HitboxGlobalOpacity::get()->getValue();
 
         if (HitboxTrailDarkenByAge::get()->getRealEnabled())
         {
@@ -392,7 +397,7 @@ void HitboxNode::drawPlayerTrails()
             col.b = std::clamp<float>(col.b - v, 0, 1);
         }
 
-        col.a = HitboxTrailOpacity::get()->getValue();
+        col.a = HitboxTrailOpacity::get()->getValue() * HitboxGlobalOpacity::get()->getValue();
 
         drawPolygon(vertices, 4, ccc4f(col.r, col.g, col.b, v), getHitboxThickness(), col, BorderAlignment::Inside);
         i++;
@@ -410,8 +415,8 @@ void HitboxNode::drawPlayerHitbox(PlayerObject* plr)
     auto rot = ccc4FFromccc3B(colourForType(HitboxColourType::PlayerRot));
     auto mini = ccc4FFromccc3B(colourForType(HitboxColourType::Solid));
 
-    // the player's own hitbox has its own opacity (outline and fill)
-    float playerOpacity = HitboxPlayerOpacity::get()->getValue();
+    // global opacity (outline and fill)
+    float playerOpacity = HitboxGlobalOpacity::get()->getValue();
     reg.a *= playerOpacity;
     rot.a *= playerOpacity;
     mini.a *= playerOpacity;
