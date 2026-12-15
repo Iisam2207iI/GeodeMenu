@@ -296,42 +296,98 @@ void Module::saveKeyConfig()
     if (!shouldSave())
         return;
 
-    Mod::get()->setSavedValue(fmt::format("{}_keyconfig", getID()), keyConfig.save());
+    auto arr = matjson::Value::array();
+
+    for (auto& config : keyConfigs)
+        arr.asArray().unwrap().push_back(config.save());
+
+    Mod::get()->setSavedValue(fmt::format("{}_keyconfigs", getID()), arr);
 }
 
 void Module::loadKeyConfig()
 {
-    auto value = Mod::get()->getSavedValue<matjson::Value>(fmt::format("{}_keyconfig", getID()));
-    KeyConfigStruct keyconf;
-    keyconf.load(value);
+    keyConfigs.clear();
 
-    setKeybind(keyconf);
+    auto value = Mod::get()->getSavedValue<matjson::Value>(fmt::format("{}_keyconfigs", getID()));
+
+    if (value.isArray())
+    {
+        for (auto item : value.asArray().unwrap())
+        {
+            KeyConfigStruct config;
+            config.load(item);
+
+            if (config.isValid())
+                keyConfigs.push_back(config);
+        }
+
+        return;
+    }
+
+    // older saves only had a single keybind
+    auto old = Mod::get()->getSavedValue<matjson::Value>(fmt::format("{}_keyconfig", getID()));
+    KeyConfigStruct keyconf;
+    keyconf.load(old);
+
+    if (keyconf.isValid())
+        keyConfigs.push_back(keyconf);
 }
 
 KeyConfigStruct Module::getKeybind()
 {
-    return keyConfig;
+    if (keyConfigs.empty())
+        return KeyConfigStruct();
+
+    return keyConfigs[0];
 }
 
 void Module::setKeybind(KeyConfigStruct key)
 {
-    this->keyConfig = key;
+    keyConfigs.clear();
+
+    if (key.isValid())
+        keyConfigs.push_back(key);
+
+    saveKeyConfig();
+}
+
+std::vector<KeyConfigStruct> Module::getKeybinds()
+{
+    return keyConfigs;
+}
+
+void Module::setKeybinds(std::vector<KeyConfigStruct> keys)
+{
+    keyConfigs.clear();
+
+    for (auto& key : keys)
+    {
+        if (key.isValid())
+            keyConfigs.push_back(key);
+    }
 
     saveKeyConfig();
 }
 
 void Module::removeKeybind()
 {
-    this->keyConfig = {};
+    keyConfigs.clear();
 
     saveKeyConfig();
+}
+
+void Module::activateKeybind(KeyConfigStruct const& key, KeyState state)
+{
+    activeKeybindType = key.type;
+
+    onKeybindActivated(state);
 }
 
 void Module::onKeybindActivated(KeyState state)
 {
     bool en = getUserEnabled();
 
-    switch (keyConfig.type)
+    switch (activeKeybindType)
     {
         case KeybindType::Toggle:
             en = !getUserEnabled();

@@ -68,7 +68,10 @@ class Module
         std::string onDisableWarning = "";
         std::string onEnableWarning = "";
         int sortPriority = 8008135;
-        KeyConfigStruct keyConfig = {};
+        // a module can have any number of keybinds
+        std::vector<KeyConfigStruct> keyConfigs = {};
+        // the mode of the keybind that is being activated right now
+        KeybindType activeKeybindType = KeybindType::Toggle;
         bool showSeperateOptionsInfo = false;
 
         void DLL setName(std::string str);
@@ -120,10 +123,14 @@ class Module
         void addOption(Module* option);
         std::vector<Module*>& getOptions();
 
+        // single keybind helpers, these only look at the first keybind
         void setKeybind(KeyConfigStruct key);
-        void removeKeybind();
-
         KeyConfigStruct getKeybind();
+
+        void removeKeybind();
+        void setKeybinds(std::vector<KeyConfigStruct> keys);
+        std::vector<KeyConfigStruct> getKeybinds();
+        void activateKeybind(KeyConfigStruct const& key, KeyState state);
 
         Module* getParent();
         std::string getName();
