@@ -43,10 +43,7 @@ bool ZoomInterceptNode::init()
 
 bool ZoomInterceptNode::usesFreeCam()
 {
-    if (qolmod::freecam::isFlashback())
-        return true;
-
-    return ZoomPauseMenu::get()->getRealEnabled() && ZoomFreecam::get()->getRealEnabled();
+    return qolmod::freecam::freecamMode();
 }
 
 void ZoomInterceptNode::update(float dt)
@@ -259,9 +256,16 @@ void ZoomInterceptNode::ccTouchCancelled(CCTouch *pTouch, CCEvent *pEvent)
     ccTouchEnded(pTouch, pEvent);
 }
 
+void ZoomInterceptNode::resetView()
+{
+    zoom = 0;
+    setPreviewPos(getContentSize() / 2);
+    updatePositions();
+}
+
 bool ZoomInterceptNode::isFromPinch()
 {
-    if (!usesFreeCam() || !pinched)
+    if (!pinched)
         return false;
 
     return touch1 || touch2 || std::chrono::steady_clock::now() - lastRelease < std::chrono::milliseconds(200);

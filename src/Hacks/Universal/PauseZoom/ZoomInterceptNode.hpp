@@ -36,6 +36,8 @@ class ZoomInterceptNode : public CCLayer
     public:
         // true when a button press is really a finger from a pinch
         bool isFromPinch();
+        // back to the normal, unzoomed screen
+        void resetView();
 
         static ZoomInterceptNode* create(CCLayer* layer);
         static ZoomInterceptNode* get();

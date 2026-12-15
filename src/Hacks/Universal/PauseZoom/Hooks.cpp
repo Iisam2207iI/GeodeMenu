@@ -8,6 +8,11 @@ class $modify (ZoomPauseLayer, PauseLayer)
     struct Fields
     {
         ZoomInterceptNode* node = nullptr;
+
+        ~Fields()
+        {
+            qolmod::freecam::removeOverlay();
+        }
     };
 
     bool shouldHidePause()
@@ -15,7 +20,8 @@ class $modify (ZoomPauseLayer, PauseLayer)
         if (HidePauseMenu::get()->getRealEnabled())
             return true;
 
-        if (qolmod::freecam::active() || m_fields->node->isZooming())
+        // Flashback shows the level, not the menu
+        if (qolmod::freecam::isFlashback() || qolmod::freecam::active() || m_fields->node->isZooming())
             return true;
 
         return false;
@@ -23,6 +29,7 @@ class $modify (ZoomPauseLayer, PauseLayer)
 
     void updateVisibility(float dt)
     {
+        qolmod::freecam::syncOverlay();
         this->setVisible(!shouldHidePause());
     }
 
@@ -53,6 +60,8 @@ class $modify (ZoomPauseLayer, PauseLayer)
     virtual void customSetup()
     {
         PauseLayer::customSetup();
+
+        qolmod::freecam::onPauseOpened();
 
         m_fields->node = ZoomInterceptNode::create(PlayLayer::get());
 

@@ -1,6 +1,9 @@
 #include "FreeCam.hpp"
+#include "ZoomInterceptNode.hpp"
+#include "ZoomPause.hpp"
 #include <Geode/modify/PlayLayer.hpp>
 #include <Button.hpp>
+#include <chrono>
 
 using namespace geode::prelude;
 
@@ -32,24 +35,39 @@ namespace
     // screen space: where a point went = original point * zoomFactor + offset
     float zoomFactor = 1;
     CCPoint offset;
+
     Death lastDeath;
     bool teleporting = false;
+    PlayLayer* flashbackOwner = nullptr;
+    std::chrono::steady_clock::time_point lastToggle;
 
-    class ExitMenu : public CCMenu
+    bool freecamOn = false;
+    bool forceHitboxes = false;
+
+    Ref<CCMenu> overlay = nullptr;
+    bool overlayHasHitboxes = false;
+
+    class OverlayMenu : public CCMenu
     {
         public:
-            CREATE_FUNC(ExitMenu)
+            CREATE_FUNC(OverlayMenu)
+
+            // changing the buttons from inside their own press is not safe
+            void onFreecam(CCObject*)
+            {
+                Loader::get()->queueInMainThread([] { qolmod::freecam::setFreecam(!qolmod::freecam::freecamMode()); });
+            }
+
+            void onHitboxes(CCObject*)
+            {
+                Loader::get()->queueInMainThread([] { qolmod::freecam::setHitboxes(!qolmod::freecam::hitboxesForced()); });
+            }
 
             void onBack(CCObject*)
             {
-                // removing the button from inside its own press is not safe
                 Loader::get()->queueInMainThread([] { qolmod::freecam::exit(); });
             }
     };
-
-    bool flashback = false;
-
-    Ref<CCMenu> exitMenu = nullptr;
 
     bool isInside(CCNode* node, CCNode* parent)
     {
@@ -112,10 +130,11 @@ namespace
 
             auto moved = parent->convertToNodeSpace(parent->convertToWorldSpace(f.pos) * zoomFactor + offset);
 
-            // the ground only covers the screen's width, so it only follows up and down
+            // the ground is as wide as the screen, so it only follows up and down
             if (f.ground)
             {
                 f.node->setPosition(ccp(f.pos.x, moved.y));
+                f.node->setScaleY(f.scaleY * zoomFactor);
                 continue;
             }
 
@@ -125,35 +144,50 @@ namespace
         }
     }
 
-    // tell the game where we are looking, so it loads the objects there
-    void refresh()
+    // The game only keeps the objects near the camera loaded. While the camera is ours,
+    // pretend the screen covers the whole level so everything is loaded once (like the editor)
+    void loadEverything(PlayLayer* pl)
     {
-        auto pl = camOwner;
-        auto win = CCDirector::get()->getWinSize();
-
-        applyTransform();
-        auto center = pl->m_objectLayer->convertToNodeSpace(win / 2);
-
-        float zoom = savedCameraZoom * zoomFactor;
-        pl->m_gameState.m_cameraZoom = zoom;
-        pl->m_gameState.m_cameraPosition = center - ccp(win.width, win.height) / (2 * zoom);
+        pl->m_gameState.m_cameraZoom = 0.001f;
+        pl->m_gameState.m_cameraPosition = ccp(-100000, -100000);
         pl->updateVisibility(0);
 
         applyTransform();
         redrawAll();
     }
 
-    void showExitButton()
+    void buildOverlay()
     {
-        auto win = CCDirector::get()->getWinSize();
-        auto scene = CCScene::get();
+        if (overlay)
+        {
+            overlay->removeFromParent();
+            overlay = nullptr;
+        }
 
-        auto menu = ExitMenu::create();
-        auto button = qolmod::Button::create(ButtonSprite::create("Exit"), menu, menu_selector(ExitMenu::onBack));
-        exitMenu = menu;
-        exitMenu->setPosition(ccp(win.width / 2, win.height - 25));
-        exitMenu->addChild(button);
-        scene->addChild(exitMenu, scene->getHighestChildZ() + 1);
+        auto scene = CCScene::get();
+        auto win = CCDirector::get()->getWinSize();
+        auto menu = OverlayMenu::create();
+
+        auto add = [&](char const* text, SEL_MenuHandler selector)
+        {
+            menu->addChild(qolmod::Button::create(ButtonSprite::create(text), menu, selector));
+        };
+
+        add(freecamOn ? "Freecam: On" : "Freecam: Off", menu_selector(OverlayMenu::onFreecam));
+
+        overlayHasHitboxes = qolmod::freecam::isFlashback();
+
+        if (overlayHasHitboxes)
+            add(forceHitboxes ? "Hitboxes: On" : "Hitboxes: Off", menu_selector(OverlayMenu::onHitboxes));
+
+        add("Exit", menu_selector(OverlayMenu::onBack));
+
+        menu->alignItemsHorizontallyWithPadding(10);
+        menu->setScale(0.6f);
+        menu->setPosition(ccp(win.width / 2, win.height - 22));
+
+        overlay = menu;
+        scene->addChild(menu, scene->getHighestChildZ() + 1);
     }
 }
 
@@ -166,7 +200,38 @@ namespace qolmod::freecam
 
     bool isFlashback()
     {
-        return active() && flashback;
+        return flashbackOwner && flashbackOwner == PlayLayer::get();
+    }
+
+    bool freecamMode()
+    {
+        return freecamOn;
+    }
+
+    void setFreecam(bool enabled)
+    {
+        freecamOn = enabled;
+
+        if (!enabled)
+            resetCamera();
+
+        if (overlay)
+            buildOverlay();
+    }
+
+    bool hitboxesForced()
+    {
+        return forceHitboxes && isFlashback();
+    }
+
+    void setHitboxes(bool enabled)
+    {
+        forceHitboxes = enabled;
+
+        if (overlay)
+            buildOverlay();
+
+        redrawAll();
     }
 
     void start()
@@ -183,7 +248,7 @@ namespace qolmod::freecam
         offset = ccp(0, 0);
 
         followers.clear();
-        findFollowers(pl, pl, 3);
+        findFollowers(pl, pl, 8);
         follow(pl->m_objectLayer, false);
 
         if (pl->m_debugDrawNode)
@@ -194,17 +259,11 @@ namespace qolmod::freecam
                 follow(debugLayer, false);
         }
 
-        showExitButton();
+        loadEverything(pl);
     }
 
-    void stop()
+    void resetCamera()
     {
-        if (exitMenu)
-        {
-            exitMenu->removeFromParent();
-            exitMenu = nullptr;
-        }
-
         if (active())
         {
             zoomFactor = 1;
@@ -212,6 +271,7 @@ namespace qolmod::freecam
 
             camOwner->m_gameState.m_cameraPosition = savedCameraPos;
             camOwner->m_gameState.m_cameraZoom = savedCameraZoom;
+            // back to loading only what is on screen
             camOwner->updateVisibility(0);
             applyTransform();
             redrawAll();
@@ -219,7 +279,15 @@ namespace qolmod::freecam
 
         followers.clear();
         camOwner = nullptr;
-        flashback = false;
+    }
+
+    void stop()
+    {
+        resetCamera();
+        qolmod::freecam::removeOverlay();
+
+        flashbackOwner = nullptr;
+        forceHitboxes = false;
     }
 
     float getZoom()
@@ -232,8 +300,7 @@ namespace qolmod::freecam
         if (!active() || factor <= 0)
             return;
 
-        // zooming out very far loads a huge amount of objects
-        float zoom = std::max<float>(zoomFactor * factor, unlimited ? 0.05f : 0.25f);
+        float zoom = std::max<float>(zoomFactor * factor, unlimited ? 0.02f : 0.1f);
 
         if (!unlimited)
             zoom = std::min<float>(zoom, 10);
@@ -241,7 +308,7 @@ namespace qolmod::freecam
         offset = screenPoint - (screenPoint - offset) * (zoom / zoomFactor);
         zoomFactor = zoom;
 
-        refresh();
+        applyTransform();
     }
 
     void pan(CCPoint screenDelta)
@@ -250,7 +317,34 @@ namespace qolmod::freecam
             return;
 
         offset = offset + screenDelta;
-        refresh();
+        applyTransform();
+    }
+
+    void onPauseOpened()
+    {
+        // each pause starts with whatever the Freecam option says
+        freecamOn = ZoomFreecam::get()->getRealEnabled();
+    }
+
+    void syncOverlay()
+    {
+        bool wanted = ZoomPauseMenu::get()->getRealEnabled() || isFlashback();
+
+        if (!wanted)
+            return removeOverlay();
+
+        // the Flashback buttons differ from the normal ones
+        if (!overlay || overlayHasHitboxes != isFlashback())
+            buildOverlay();
+    }
+
+    void removeOverlay()
+    {
+        if (overlay)
+        {
+            overlay->removeFromParent();
+            overlay = nullptr;
+        }
     }
 
     void toggleFlashback()
@@ -260,11 +354,23 @@ namespace qolmod::freecam
         if (!pl)
             return;
 
+        // a key bind can fire more than once for a single press
+        auto now = std::chrono::steady_clock::now();
+
+        if (now - lastToggle < std::chrono::milliseconds(500))
+            return;
+
+        lastToggle = now;
+
         if (isFlashback())
             return qolmod::freecam::exit();
 
         // nothing to show until the player has died in this level
         if (lastDeath.owner != pl || !lastDeath.checkpoint || pl->m_levelEndAnimationStarted)
+            return;
+
+        // while dead it waits for the next attempt
+        if ((pl->m_player1 && pl->m_player1->m_isDead) || (pl->m_player2 && pl->m_player2->m_isDead))
             return;
 
         if (auto pauseLayer = CCScene::get()->getChildByType<PauseLayer>(0))
@@ -292,8 +398,7 @@ namespace qolmod::freecam
         if (!CCScene::get()->getChildByType<PauseLayer>(0))
             return pl->resetLevel();
 
-        start();
-        flashback = true;
+        flashbackOwner = pl;
         redrawAll();
     }
 
@@ -304,9 +409,14 @@ namespace qolmod::freecam
         {
             if (auto pauseLayer = CCScene::get()->getChildByType<PauseLayer>(0))
                 return pauseLayer->onResume(nullptr);
+
+            return stop();
         }
 
-        stop();
+        resetCamera();
+
+        if (auto node = ZoomInterceptNode::get())
+            node->resetView();
     }
 }
 
@@ -318,7 +428,9 @@ class $modify (PlayLayer)
         lastDeath = {};
         followers.clear();
         camOwner = nullptr;
-        flashback = false;
+        flashbackOwner = nullptr;
+        forceHitboxes = false;
+        qolmod::freecam::removeOverlay();
 
         return PlayLayer::init(level, dontCreateObjects);
     }
