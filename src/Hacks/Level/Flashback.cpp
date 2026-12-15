@@ -11,7 +11,7 @@ class Flashback : public ButtonModule
         {
             setID("flashback");
             setName("Flashback");
-            setDescription("Shows where you last died in this level. Press again to go back. Red is your player, yellow is what you hit.");
+            setDescription("Teleports you to where you last died in this level and pauses. Press again to restart the attempt.");
             setCategory("Level");
 
             setPriority(1);
