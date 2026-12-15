@@ -4,6 +4,7 @@
 #include "../Noclip/Hooks.hpp"
 #include "../HitboxUtils.hpp"
 #include "../Noclip/Noclip.hpp"
+#include "../../Universal/PauseZoom/FreeCam.hpp"
 
 using namespace geode::prelude;
 
@@ -625,7 +626,7 @@ void HitboxNode::redraw()
     auto dd = gjbgl->m_isDebugDrawEnabled;
     gjbgl->m_debugDrawNode->setVisible(gjbgl->m_isEditor);
 
-    m_enableForAll = HitboxUtils::shouldHitboxesBeVisible() || (ShowHitboxesOnDeath::get()->getRealEnabled() ? gjbgl->m_player1->m_isDead : false) || ShowHitboxes::get()->getRealEnabled();
+    m_enableForAll = HitboxUtils::shouldHitboxesBeVisible() || (ShowHitboxesOnDeath::get()->getRealEnabled() ? gjbgl->m_player1->m_isDead : false) || ShowHitboxes::get()->getRealEnabled() || qolmod::freecam::hitboxesForced();
 
     if (ShowHitboxesOnDeathDeathObjOnly::get()->getRealEnabled() && (gjbgl->m_player1->m_isDead || (gjbgl->m_player2 && gjbgl->m_player2->m_isDead)))
     {
