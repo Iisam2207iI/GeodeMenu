@@ -16,11 +16,14 @@ class ZoomInterceptNode : public CCLayer
         CCTouch* touch2 = nullptr;
         float lastPinchDis = 0;
         qolmod::ZoomControl* control = nullptr;
+        bool pinched = false;
+        std::chrono::steady_clock::time_point lastRelease;
         static inline ZoomInterceptNode* instance = nullptr;
 
         virtual bool ccTouchBegan(CCTouch *pTouch, CCEvent *pEvent);
         virtual void ccTouchMoved(CCTouch *pTouch, CCEvent *pEvent);
         virtual void ccTouchEnded(CCTouch *pTouch, CCEvent *pEvent);
+        virtual void ccTouchCancelled(CCTouch *pTouch, CCEvent *pEvent);
 
         virtual bool scrollWheel(float y, float x);
         virtual void registerWithTouchDispatcher();
@@ -29,6 +32,8 @@ class ZoomInterceptNode : public CCLayer
 
         // true when gestures should move the level camera rather than scale the screen
         bool usesFreeCam();
+        // true when a button press is really a finger from a pinch
+        bool isFromPinch();
 
     public:
         static ZoomInterceptNode* create(CCLayer* layer);

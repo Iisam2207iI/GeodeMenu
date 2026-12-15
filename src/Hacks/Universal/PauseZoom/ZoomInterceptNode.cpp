@@ -144,6 +144,10 @@ bool ZoomInterceptNode::ccTouchBegan(CCTouch *pTouch, CCEvent *pEvent)
     if (touch1 && touch2)
         return false;
 
+    // a new gesture
+    if (!touch1 && !touch2)
+        pinched = false;
+
     if (!touch1)
     {
         if (isZooming() || qolmod::freecam::active())
@@ -159,6 +163,7 @@ bool ZoomInterceptNode::ccTouchBegan(CCTouch *pTouch, CCEvent *pEvent)
         touch2 = pTouch;
 
         lastPinchDis = ccpDistance(touch1->getLocation(), touch2->getLocation());
+        pinched = true;
     }
 
     return true;
@@ -241,6 +246,25 @@ void ZoomInterceptNode::ccTouchEnded(CCTouch *pTouch, CCEvent *pEvent)
 
     if (pTouch == touch2)
         touch2 = nullptr;
+
+    // measure again when the next pair of fingers touches
+    if (!touch1 || !touch2)
+        lastPinchDis = 0;
+
+    lastRelease = std::chrono::steady_clock::now();
+}
+
+void ZoomInterceptNode::ccTouchCancelled(CCTouch *pTouch, CCEvent *pEvent)
+{
+    ccTouchEnded(pTouch, pEvent);
+}
+
+bool ZoomInterceptNode::isFromPinch()
+{
+    if (!usesFreeCam() || !pinched)
+        return false;
+
+    return touch1 || touch2 || std::chrono::steady_clock::now() - lastRelease < std::chrono::milliseconds(200);
 }
 
 void ZoomInterceptNode::setPreviewPos(CCPoint pos)

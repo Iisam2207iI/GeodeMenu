@@ -26,6 +26,30 @@ class $modify (ZoomPauseLayer, PauseLayer)
         this->setVisible(!shouldHidePause());
     }
 
+    // a finger resting on a button during a pinch must not press it
+    bool isPinchPress(CCObject* sender)
+    {
+        return sender && m_fields->node && m_fields->node->isFromPinch();
+    }
+
+    void onResume(CCObject* sender)
+    {
+        if (!isPinchPress(sender))
+            PauseLayer::onResume(sender);
+    }
+
+    void onRestart(CCObject* sender)
+    {
+        if (!isPinchPress(sender))
+            PauseLayer::onRestart(sender);
+    }
+
+    void onQuit(CCObject* sender)
+    {
+        if (!isPinchPress(sender))
+            PauseLayer::onQuit(sender);
+    }
+
     virtual void customSetup()
     {
         PauseLayer::customSetup();

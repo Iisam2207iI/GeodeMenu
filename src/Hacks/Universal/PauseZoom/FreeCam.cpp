@@ -4,28 +4,36 @@
 
 using namespace geode::prelude;
 
+// from UI/BaseDrawNode.cpp, redraws the hitboxes and other overlays
+void redrawAll();
+
 namespace
 {
-    struct SavedCamera
+    // a gameplay layer that has to follow the camera, with where it was before
+    struct Follower
     {
-        CCPoint layerPos;
-        float layerScale;
-        CCPoint cameraPos;
-        float cameraZoom;
+        Ref<CCNode> node;
+        CCPoint pos;
+        float scaleX;
+        float scaleY;
+        bool ground;
     };
 
     struct Death
     {
         PlayLayer* owner = nullptr;
-        CCRect playerRect;
-        CCRect objectRect;
-        bool hasObject = false;
-        float layerScale = 1;
+        Ref<CheckpointObject> checkpoint = nullptr;
     };
 
     PlayLayer* camOwner = nullptr;
-    SavedCamera saved;
+    std::vector<Follower> followers;
+    CCPoint savedCameraPos;
+    float savedCameraZoom = 1;
+    // screen space: where a point went = original point * zoomFactor + offset
+    float zoomFactor = 1;
+    CCPoint offset;
     Death lastDeath;
+    bool teleporting = false;
 
     class ExitMenu : public CCMenu
     {
@@ -40,48 +48,99 @@ namespace
     };
 
     bool flashback = false;
-    bool resumeAfterFlashback = false;
 
     Ref<CCMenu> exitMenu = nullptr;
-    Ref<CCDrawNode> marker = nullptr;
 
-    // a screen space point, in the coordinates the object layer is positioned in
-    CCPoint toParent(CCNode* layer, CCPoint screen)
+    bool isInside(CCNode* node, CCNode* parent)
     {
-        auto parent = layer->getParent();
-        return parent ? parent->convertToNodeSpace(screen) : screen;
+        for (; node; node = node->getParent())
+            if (node == parent)
+                return true;
+
+        return false;
+    }
+
+    void follow(CCNode* node, bool ground)
+    {
+        for (auto const& f : followers)
+            if (isInside(node, f.node) || isInside(f.node, node))
+                return;
+
+        followers.push_back({ node, node->getPosition(), node->getScaleX(), node->getScaleY(), ground });
+    }
+
+    // the game moves several layers together with the camera (objects, above shader objects,
+    // hitboxes), so take every layer that currently sits exactly where the object layer does
+    void findFollowers(PlayLayer* pl, CCNode* node, int depth)
+    {
+        auto objects = pl->m_objectLayer;
+        auto pos = objects->getPosition();
+        auto children = node->getChildren();
+
+        for (unsigned int i = 0; children && i < children->count(); i++)
+        {
+            auto child = static_cast<CCNode*>(children->objectAtIndex(i));
+
+            if (child == static_cast<CCNode*>(pl->m_uiLayer))
+                continue;
+
+            if (typeinfo_cast<GJGroundLayer*>(child))
+            {
+                follow(child, true);
+                continue;
+            }
+
+            bool synced = std::abs(pos.x) + std::abs(pos.y) > 5
+                && ccpDistance(child->getPosition(), pos) < 0.5f
+                && std::abs(child->getScaleX() - objects->getScaleX()) < 0.001f;
+
+            if (child == objects || synced)
+                follow(child, false);
+            else if (depth > 0)
+                findFollowers(pl, child, depth - 1);
+        }
+    }
+
+    void applyTransform()
+    {
+        for (auto const& f : followers)
+        {
+            auto parent = f.node->getParent();
+
+            if (!parent)
+                continue;
+
+            auto moved = parent->convertToNodeSpace(parent->convertToWorldSpace(f.pos) * zoomFactor + offset);
+
+            // the ground only covers the screen's width, so it only follows up and down
+            if (f.ground)
+            {
+                f.node->setPosition(ccp(f.pos.x, moved.y));
+                continue;
+            }
+
+            f.node->setPosition(moved);
+            f.node->setScaleX(f.scaleX * zoomFactor);
+            f.node->setScaleY(f.scaleY * zoomFactor);
+        }
     }
 
     // tell the game where we are looking, so it loads the objects there
     void refresh()
     {
         auto pl = camOwner;
-        auto layer = pl->m_objectLayer;
         auto win = CCDirector::get()->getWinSize();
 
-        auto pos = layer->getPosition();
-        auto scale = layer->getScale();
-        auto center = layer->convertToNodeSpace(win / 2);
+        applyTransform();
+        auto center = pl->m_objectLayer->convertToNodeSpace(win / 2);
 
-        float zoom = saved.cameraZoom * (scale / saved.layerScale);
+        float zoom = savedCameraZoom * zoomFactor;
         pl->m_gameState.m_cameraZoom = zoom;
         pl->m_gameState.m_cameraPosition = center - ccp(win.width, win.height) / (2 * zoom);
         pl->updateVisibility(0);
 
-        layer->setScale(scale);
-        layer->setPosition(pos);
-    }
-
-    void drawBox(CCDrawNode* node, CCRect const& rect, ccColor4F color)
-    {
-        CCPoint points[4] = {
-            ccp(rect.getMinX(), rect.getMinY()),
-            ccp(rect.getMaxX(), rect.getMinY()),
-            ccp(rect.getMaxX(), rect.getMaxY()),
-            ccp(rect.getMinX(), rect.getMaxY())
-        };
-
-        node->drawPolygon(points, 4, ccc4f(color.r, color.g, color.b, 0.3f), 0.6f, color);
+        applyTransform();
+        redrawAll();
     }
 
     void showExitButton()
@@ -118,12 +177,22 @@ namespace qolmod::freecam
             return;
 
         camOwner = pl;
-        saved = {
-            pl->m_objectLayer->getPosition(),
-            pl->m_objectLayer->getScale(),
-            pl->m_gameState.m_cameraPosition,
-            pl->m_gameState.m_cameraZoom
-        };
+        savedCameraPos = pl->m_gameState.m_cameraPosition;
+        savedCameraZoom = pl->m_gameState.m_cameraZoom;
+        zoomFactor = 1;
+        offset = ccp(0, 0);
+
+        followers.clear();
+        findFollowers(pl, pl, 3);
+        follow(pl->m_objectLayer, false);
+
+        if (pl->m_debugDrawNode)
+        {
+            auto debugLayer = pl->m_debugDrawNode->getParent();
+
+            if (debugLayer && !isInside(pl->m_objectLayer, debugLayer))
+                follow(debugLayer, false);
+        }
 
         showExitButton();
     }
@@ -136,31 +205,26 @@ namespace qolmod::freecam
             exitMenu = nullptr;
         }
 
-        if (marker)
-        {
-            marker->removeFromParent();
-            marker = nullptr;
-        }
-
         if (active())
         {
-            camOwner->m_gameState.m_cameraPosition = saved.cameraPos;
-            camOwner->m_gameState.m_cameraZoom = saved.cameraZoom;
+            zoomFactor = 1;
+            offset = ccp(0, 0);
+
+            camOwner->m_gameState.m_cameraPosition = savedCameraPos;
+            camOwner->m_gameState.m_cameraZoom = savedCameraZoom;
             camOwner->updateVisibility(0);
-            camOwner->m_objectLayer->setScale(saved.layerScale);
-            camOwner->m_objectLayer->setPosition(saved.layerPos);
+            applyTransform();
+            redrawAll();
         }
 
+        followers.clear();
         camOwner = nullptr;
         flashback = false;
     }
 
     float getZoom()
     {
-        if (!active())
-            return 1;
-
-        return camOwner->m_objectLayer->getScale() / saved.layerScale;
+        return active() ? zoomFactor : 1;
     }
 
     void zoomAt(CCPoint screenPoint, float factor, bool unlimited)
@@ -168,20 +232,14 @@ namespace qolmod::freecam
         if (!active() || factor <= 0)
             return;
 
-        float zoom = getZoom() * factor;
         // zooming out very far loads a huge amount of objects
-        zoom = std::max<float>(zoom, unlimited ? 0.05f : 0.25f);
+        float zoom = std::max<float>(zoomFactor * factor, unlimited ? 0.05f : 0.25f);
 
         if (!unlimited)
             zoom = std::min<float>(zoom, 10);
 
-        auto layer = camOwner->m_objectLayer;
-        auto world = layer->convertToNodeSpace(screenPoint);
-
-        layer->setScale(saved.layerScale * zoom);
-
-        auto moved = layer->convertToWorldSpace(world);
-        layer->setPosition(layer->getPosition() + toParent(layer, screenPoint) - toParent(layer, moved));
+        offset = screenPoint - (screenPoint - offset) * (zoom / zoomFactor);
+        zoomFactor = zoom;
 
         refresh();
     }
@@ -191,9 +249,7 @@ namespace qolmod::freecam
         if (!active())
             return;
 
-        auto layer = camOwner->m_objectLayer;
-        layer->setPosition(layer->getPosition() + toParent(layer, screenDelta) - toParent(layer, ccp(0, 0)));
-
+        offset = offset + screenDelta;
         refresh();
     }
 
@@ -208,53 +264,49 @@ namespace qolmod::freecam
             return qolmod::freecam::exit();
 
         // nothing to show until the player has died in this level
-        if (lastDeath.owner != pl || pl->m_levelEndAnimationStarted)
+        if (lastDeath.owner != pl || !lastDeath.checkpoint || pl->m_levelEndAnimationStarted)
             return;
 
-        bool wasPaused = CCScene::get()->getChildByType<PauseLayer>(0) != nullptr;
-
-        if (!wasPaused)
-            pl->pauseGame(false);
-
-        if (!CCScene::get()->getChildByType<PauseLayer>(0))
-            return;
+        if (auto pauseLayer = CCScene::get()->getChildByType<PauseLayer>(0))
+            pauseLayer->onResume(nullptr);
 
         stop();
+
+        // load the moment of death the same way practice mode loads a checkpoint
+        Ref<CheckpointObject> checkpoint = lastDeath.checkpoint;
+        teleporting = true;
+        pl->storeCheckpoint(checkpoint);
+        pl->resetLevel();
+        pl->removeCheckpoint(false);
+        teleporting = false;
+
+        if (pl->m_player1)
+            pl->m_player1->setVisible(true);
+
+        if (pl->m_player2 && pl->m_gameState.m_isDualMode)
+            pl->m_player2->setVisible(true);
+
+        pl->pauseGame(false);
+
+        // without a pause the player would carry on from the death position
+        if (!CCScene::get()->getChildByType<PauseLayer>(0))
+            return pl->resetLevel();
+
         start();
-
         flashback = true;
-        resumeAfterFlashback = !wasPaused;
-
-        auto layer = pl->m_objectLayer;
-        auto win = CCDirector::get()->getWinSize();
-        CCPoint screenCenter = win / 2;
-        CCPoint death = ccp(lastDeath.playerRect.getMidX(), lastDeath.playerRect.getMidY());
-
-        layer->setScale(lastDeath.layerScale);
-        layer->setPosition(layer->getPosition() + toParent(layer, screenCenter) - toParent(layer, layer->convertToWorldSpace(death)));
-
-        refresh();
-
-        marker = CCDrawNode::create();
-
-        if (lastDeath.hasObject)
-            drawBox(marker, lastDeath.objectRect, ccc4f(1, 1, 0, 1));
-
-        drawBox(marker, lastDeath.playerRect, ccc4f(1, 0, 0, 1));
-        layer->addChild(marker, 9999);
+        redrawAll();
     }
 
     void exit()
     {
-        bool resume = isFlashback() && resumeAfterFlashback;
-
-        stop();
-
-        if (resume)
+        // leaving Flashback resumes, and resume() below restarts the attempt
+        if (isFlashback())
         {
             if (auto pauseLayer = CCScene::get()->getChildByType<PauseLayer>(0))
-                pauseLayer->onResume(nullptr);
+                return pauseLayer->onResume(nullptr);
         }
+
+        stop();
     }
 }
 
@@ -264,6 +316,7 @@ class $modify (PlayLayer)
     {
         // a new level must not see the last level's death
         lastDeath = {};
+        followers.clear();
         camOwner = nullptr;
         flashback = false;
 
@@ -277,23 +330,23 @@ class $modify (PlayLayer)
         PlayLayer::destroyPlayer(player, object);
 
         // only real deaths: noclip and the anticheat spike leave the player alive
-        if (!player || wasDead || !player->m_isDead || (player != m_player1 && player != m_player2))
+        if (teleporting || !player || wasDead || !player->m_isDead || (player != m_player1 && player != m_player2))
             return;
 
         lastDeath.owner = this;
-        lastDeath.playerRect = player->getObjectRect();
-        lastDeath.hasObject = object != nullptr;
-
-        if (object)
-            lastDeath.objectRect = object->getObjectRect();
-
-        lastDeath.layerScale = m_objectLayer->getScale();
+        lastDeath.checkpoint = this->createCheckpoint();
     }
 
     void resume()
     {
+        bool wasFlashback = qolmod::freecam::isFlashback();
+
         qolmod::freecam::stop();
         PlayLayer::resume();
+
+        // never let the player carry on from where the flashback put them
+        if (wasFlashback)
+            this->resetLevel();
     }
 
     void resetLevel()
