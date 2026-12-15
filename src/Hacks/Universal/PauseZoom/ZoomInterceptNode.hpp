@@ -32,10 +32,11 @@ class ZoomInterceptNode : public CCLayer
 
         // true when gestures should move the level camera rather than scale the screen
         bool usesFreeCam();
+
+    public:
         // true when a button press is really a finger from a pinch
         bool isFromPinch();
 
-    public:
         static ZoomInterceptNode* create(CCLayer* layer);
         static ZoomInterceptNode* get();
 
