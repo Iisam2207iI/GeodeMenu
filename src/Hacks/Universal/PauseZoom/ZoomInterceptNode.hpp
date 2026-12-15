@@ -27,6 +27,9 @@ class ZoomInterceptNode : public CCLayer
         virtual void onExit();
         ~ZoomInterceptNode();
 
+        // true when gestures should move the level camera rather than scale the screen
+        bool usesFreeCam();
+
     public:
         static ZoomInterceptNode* create(CCLayer* layer);
         static ZoomInterceptNode* get();

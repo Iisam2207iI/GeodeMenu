@@ -68,9 +68,22 @@ class NoZoomLimit : public Module
         }
 };
 
+class ZoomFreecam : public Module
+{
+    public:
+        MODULE_SETUP(ZoomFreecam)
+        {
+            setID("zoom-pause-menu/freecam");
+            setName("Freecam");
+            setDescription("Pinch and drag to move the camera around the level, instead of zooming the screen");
+            setPriority(6);
+        }
+};
+
 SUBMIT_HACK(ZoomPauseMenu)
 SUBMIT_OPTION(ZoomPauseMenu, ZoomWithScroll)
 SUBMIT_OPTION(ZoomPauseMenu, ZoomWithTouch)
 SUBMIT_OPTION(ZoomPauseMenu, ZoomPanning)
 SUBMIT_OPTION(ZoomPauseMenu, ShowZoomControls)
 SUBMIT_OPTION(ZoomPauseMenu, NoZoomLimit)
+SUBMIT_OPTION(ZoomPauseMenu, ZoomFreecam)

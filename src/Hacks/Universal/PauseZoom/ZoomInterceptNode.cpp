@@ -1,5 +1,6 @@
 #include "ZoomInterceptNode.hpp"
 #include "ZoomPause.hpp"
+#include "FreeCam.hpp"
 
 ZoomInterceptNode* ZoomInterceptNode::create(CCLayer* layer)
 {
@@ -40,8 +41,30 @@ bool ZoomInterceptNode::init()
     return true;
 }
 
+bool ZoomInterceptNode::usesFreeCam()
+{
+    if (qolmod::freecam::isFlashback())
+        return true;
+
+    return ZoomPauseMenu::get()->getRealEnabled() && ZoomFreecam::get()->getRealEnabled();
+}
+
 void ZoomInterceptNode::update(float dt)
 {
+    if (usesFreeCam() || qolmod::freecam::active())
+    {
+        // drop any normal zoom so the two don't stack
+        zoom = 0;
+
+        if (layer)
+        {
+            layer->setScale(1);
+            layer->setPosition(ccp(0, 0));
+        }
+
+        return;
+    }
+
     if (layer)
     {
         layer->setScale(1.0f + zoom);
@@ -77,6 +100,13 @@ bool ZoomInterceptNode::scrollWheel(float y, float x)
 {
     if (!ZoomWithScroll::get()->getRealEnabled())
         return false;
+
+    if (usesFreeCam())
+    {
+        qolmod::freecam::start();
+        qolmod::freecam::zoomAt(getMousePos(), std::max<float>(1 - y * 0.03f, 0.5f), NoZoomLimit::get()->getRealEnabled());
+        return true;
+    }
 
     float oldZoom = zoom;
     float oldScale = 1.0f + oldZoom;
@@ -116,7 +146,7 @@ bool ZoomInterceptNode::ccTouchBegan(CCTouch *pTouch, CCEvent *pEvent)
 
     if (!touch1)
     {
-        if (isZooming())
+        if (isZooming() || qolmod::freecam::active())
             isPanning = true;
 
         touch1 = pTouch;
@@ -154,6 +184,17 @@ void ZoomInterceptNode::ccTouchMoved(CCTouch *pTouch, CCEvent *pEvent)
 
         lastPinchDis = newDistance;
 
+        if (usesFreeCam())
+        {
+            qolmod::freecam::start();
+            qolmod::freecam::zoomAt(ccpMidpoint(p1, p2), ratio, NoZoomLimit::get()->getRealEnabled());
+            isPanning = true;
+
+            // two fingers also drag the view
+            qolmod::freecam::pan(pTouch->getDelta() / 2);
+            return;
+        }
+
         float oldZoom = zoom;
         float oldScale = 1.0f + oldZoom;
 
@@ -183,6 +224,12 @@ void ZoomInterceptNode::ccTouchMoved(CCTouch *pTouch, CCEvent *pEvent)
 
     if (isPanning && ZoomPanning::get()->getRealEnabled())
     {
+        if (usesFreeCam())
+        {
+            qolmod::freecam::pan(pTouch->getDelta());
+            return;
+        }
+
         setPreviewPos(zoomedPos + pTouch->getDelta());
     }
 }
@@ -205,6 +252,20 @@ void ZoomInterceptNode::setPreviewPos(CCPoint pos)
 
 void ZoomInterceptNode::setZoom(float zool)
 {
+    // the zoom buttons
+    if (usesFreeCam())
+    {
+        float current = qolmod::freecam::getZoom();
+        float target = current + (zool - getZoom());
+
+        if (target <= 0)
+            target = current / 2;
+
+        qolmod::freecam::start();
+        qolmod::freecam::zoomAt(CCDirector::get()->getWinSize() / 2, target / current, NoZoomLimit::get()->getRealEnabled());
+        return;
+    }
+
     zoom = std::clamp<float>(zool, 0, NoZoomLimit::get()->getRealEnabled() ? zool : 9);
 
     if (zoom == 0)
@@ -251,6 +312,9 @@ bool ZoomInterceptNode::isZooming()
 
 float ZoomInterceptNode::getZoom()
 {
+    if (usesFreeCam())
+        return qolmod::freecam::getZoom() - 1;
+
     return zoom;
 }
 

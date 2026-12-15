@@ -1,5 +1,6 @@
 #include "HidePause.hpp"
 #include "ZoomInterceptNode.hpp"
+#include "FreeCam.hpp"
 #include <Geode/modify/PauseLayer.hpp>
 
 class $modify (ZoomPauseLayer, PauseLayer)
@@ -14,7 +15,7 @@ class $modify (ZoomPauseLayer, PauseLayer)
         if (HidePauseMenu::get()->getRealEnabled())
             return true;
 
-        if (m_fields->node->isZooming())
+        if (qolmod::freecam::active() || m_fields->node->isZooming())
             return true;
 
         return false;
