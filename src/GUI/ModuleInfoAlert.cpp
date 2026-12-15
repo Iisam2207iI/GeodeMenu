@@ -87,13 +87,13 @@ void ModuleInfoAlert::onToggleFavourite(CCObject* sender)
 
 void ModuleInfoAlert::onChangeKeybind(CCObject* sender)
 {
-    auto ui = EditKeyConfigUI::create([this](KeyConfigStruct config)
+    auto ui = EditKeyConfigUI::createMulti([this](std::vector<KeyConfigStruct> configs)
     {
-        mod->setKeybind(config);
+        mod->setKeybinds(configs);
     });
 
     ui->setDefaultConfig({ {}, Keycode::KEY_Unknown });
-    ui->setStartConfig(mod->getKeybind());
+    ui->setStartConfigs(mod->getKeybinds());
     ui->show();
 }
 

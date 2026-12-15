@@ -181,13 +181,13 @@ void OptionsUI::onChangeShortcut(CCObject* sender)
 
 void OptionsUI::onChangeKeybind(CCObject* sender)
 {
-    auto ui = EditKeyConfigUI::create([this](KeyConfigStruct config)
+    auto ui = EditKeyConfigUI::createMulti([this](std::vector<KeyConfigStruct> configs)
     {
-        module->setKeybind(config);
+        module->setKeybinds(configs);
     });
 
     ui->setDefaultConfig({ {}, Keycode::KEY_Unknown });
-    ui->setStartConfig(module->getKeybind());
+    ui->setStartConfigs(module->getKeybinds());
     ui->show();
 }
 

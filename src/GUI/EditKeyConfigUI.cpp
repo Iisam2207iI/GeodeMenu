@@ -23,6 +23,24 @@ EditKeyConfigUI* EditKeyConfigUI::create(std::function<void(KeyConfigStruct)> on
     return nullptr;
 }
 
+EditKeyConfigUI* EditKeyConfigUI::createMulti(std::function<void(std::vector<KeyConfigStruct>)> onFinish)
+{
+    auto pRet = new EditKeyConfigUI();
+
+    CCSize size = ccp(300, 220);
+    pRet->multi = true;
+    pRet->onFinishMulti = onFinish;
+
+    if (pRet && pRet->initAnchored(size.width, size.height))
+    {
+        pRet->autorelease();
+        return pRet;
+    }
+
+    CC_SAFE_DELETE(pRet);
+    return nullptr;
+}
+
 EditKeyConfigUI* EditKeyConfigUI::get()
 {
     return instance;
@@ -97,6 +115,35 @@ bool EditKeyConfigUI::setup()
     m_mainLayer->addChildAtPosition(delayLbl, Anchor::BottomRight, ccp(-62, 70));
     m_mainLayer->addChildAtPosition(delayMenu, Anchor::BottomRight, ccp(-62, 48));
 
+    if (multi)
+    {
+        // pick which of the keybinds is being edited, add another or remove this one
+        auto bindMenu = CCMenu::create();
+
+        bindLbl = CCLabelBMFont::create("Keybind 1/1", "bigFont.fnt");
+        bindLbl->setScale(0.38f);
+        bindLbl->setPositionX(-18);
+        bindMenu->addChild(bindLbl);
+
+        auto addBindButton = [&](char const* text, float x, int tag, SEL_MenuHandler selector)
+        {
+            auto spr = ButtonSprite::create(text);
+            spr->setScale(0.5f);
+
+            auto bindBtn = CCMenuItemSpriteExtra::create(spr, nullptr, this, selector);
+            bindBtn->setTag(tag);
+            bindBtn->setPositionX(x);
+            bindMenu->addChild(bindBtn);
+        };
+
+        addBindButton("<", -80, -1, menu_selector(EditKeyConfigUI::onBindStep));
+        addBindButton(">", 45, 1, menu_selector(EditKeyConfigUI::onBindStep));
+        addBindButton("+", 78, 0, menu_selector(EditKeyConfigUI::onBindAdd));
+        addBindButton("Del", 108, 0, menu_selector(EditKeyConfigUI::onBindRemove));
+
+        m_mainLayer->addChildAtPosition(bindMenu, Anchor::Top, ccp(0, -82));
+    }
+
     m_mainLayer->addChildAtPosition(title, Anchor::Top, ccp(0, -18));
     m_mainLayer->addChildAtPosition(menu, Anchor::Bottom, ccp(0, 24.5f));
     m_mainLayer->addChildAtPosition(topRightMenu, Anchor::TopRight, ccp(-38, -12));
@@ -113,8 +160,79 @@ void EditKeyConfigUI::onDelayStep(CCObject* sender)
     currentConfig.delay = std::clamp<float>(std::round(value * 100.f) / 100.f, 0.f, 30.f);
 }
 
+void EditKeyConfigUI::setStartConfigs(std::vector<KeyConfigStruct> value)
+{
+    startConfigs = value;
+    configs = value;
+
+    if (configs.empty())
+        configs.push_back(KeyConfigStruct());
+
+    configIndex = 0;
+    currentConfig = configs[0];
+    startConfig = startConfigs.empty() ? KeyConfigStruct() : startConfigs[0];
+
+    updateMode(nullptr);
+}
+
+void EditKeyConfigUI::selectBind(size_t index)
+{
+    if (index >= configs.size())
+        return;
+
+    // keep what was typed in for the one we are leaving
+    configs[configIndex] = currentConfig;
+
+    configIndex = index;
+    currentConfig = configs[index];
+    startConfig = index < startConfigs.size() ? startConfigs[index] : KeyConfigStruct();
+
+    updateMode(nullptr);
+}
+
+void EditKeyConfigUI::onBindStep(CCObject* sender)
+{
+    int count = (int)configs.size();
+
+    selectBind((configIndex + count + sender->getTag()) % count);
+}
+
+void EditKeyConfigUI::onBindAdd(CCObject* sender)
+{
+    if (configs.size() >= 10)
+        return;
+
+    configs[configIndex] = currentConfig;
+    configs.push_back(KeyConfigStruct());
+
+    selectBind(configs.size() - 1);
+}
+
+void EditKeyConfigUI::onBindRemove(CCObject* sender)
+{
+    configs.erase(configs.begin() + configIndex);
+
+    if (configIndex < startConfigs.size())
+        startConfigs.erase(startConfigs.begin() + configIndex);
+
+    if (configs.empty())
+        configs.push_back(KeyConfigStruct());
+
+    configIndex = std::min<size_t>(configIndex, configs.size() - 1);
+    currentConfig = configs[configIndex];
+    startConfig = configIndex < startConfigs.size() ? startConfigs[configIndex] : KeyConfigStruct();
+
+    updateMode(nullptr);
+}
+
 void EditKeyConfigUI::update(float dt)
 {
+    if (bindLbl && shownBind != (int)(configIndex * 100 + configs.size()))
+    {
+        shownBind = (int)(configIndex * 100 + configs.size());
+        bindLbl->setString(fmt::format("Keybind {}/{}", configIndex + 1, configs.size()).c_str());
+    }
+
     if (delayLbl && shownDelay != currentConfig.delay)
     {
         shownDelay = currentConfig.delay;
@@ -208,7 +326,14 @@ void EditKeyConfigUI::updateMode(CCMenuItemToggler* except)
 
 void EditKeyConfigUI::onClose(CCObject* sender)
 {
-    if (onFinish)
+    if (multi)
+    {
+        configs[configIndex] = currentConfig;
+
+        if (onFinishMulti)
+            onFinishMulti(configs);
+    }
+    else if (onFinish)
         onFinish(currentConfig);
 
     PopupBase::onClose(sender);

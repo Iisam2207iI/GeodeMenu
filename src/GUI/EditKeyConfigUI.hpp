@@ -23,13 +23,28 @@ class EditKeyConfigUI : public PopupBase
         float shownDelay = -1.f;
         std::function<void(KeyConfigStruct)> onFinish = nullptr;
         std::unordered_map<KeybindType, std::pair<CCMenuItemToggler*, AdvLabelBMFont*>> modeBtns = {};
+        // several keybinds for one option
+        bool multi = false;
+        std::function<void(std::vector<KeyConfigStruct>)> onFinishMulti = nullptr;
+        std::vector<KeyConfigStruct> configs = {};
+        std::vector<KeyConfigStruct> startConfigs = {};
+        size_t configIndex = 0;
+        CCLabelBMFont* bindLbl = nullptr;
+        int shownBind = -1;
         static inline EditKeyConfigUI* instance = nullptr;
 
         ~EditKeyConfigUI();
 
     public:
         static EditKeyConfigUI* create(std::function<void(KeyConfigStruct)> onFinish);
+        static EditKeyConfigUI* createMulti(std::function<void(std::vector<KeyConfigStruct>)> onFinish);
         static EditKeyConfigUI* get();
+
+        void setStartConfigs(std::vector<KeyConfigStruct> configs);
+        void selectBind(size_t index);
+        void onBindStep(CCObject* sender);
+        void onBindAdd(CCObject* sender);
+        void onBindRemove(CCObject* sender);
 
         void setDefaultConfig(KeyConfigStruct config);
         void setStartConfig(KeyConfigStruct config);
