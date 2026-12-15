@@ -46,29 +46,30 @@ bool KeybindManager::processMSG(KeyState state)
 
     for (auto mod : Module::getAll())
     {
-        auto keybind = mod->getKeybind();
-
-        if (keybind.isActivated(state))
+        for (auto keybind : mod->getKeybinds())
         {
+            if (!keybind.isActivated(state))
+                continue;
+
             if (keybind.delay > 0.f)
             {
                 // wait, then run on the main thread. Press and release are delayed by the
                 // same amount so hold keybinds keep working.
                 auto ms = std::chrono::milliseconds((int)(keybind.delay * 1000.f));
 
-                std::thread([mod, state, ms]()
+                std::thread([mod, keybind, state, ms]()
                 {
                     std::this_thread::sleep_for(ms);
 
-                    geode::Loader::get()->queueInMainThread([mod, state]()
+                    geode::Loader::get()->queueInMainThread([mod, keybind, state]()
                     {
-                        mod->onKeybindActivated(state);
+                        mod->activateKeybind(keybind, state);
                     });
                 }).detach();
             }
             else
             {
-                mod->onKeybindActivated(state);
+                mod->activateKeybind(keybind, state);
             }
         }
     }
